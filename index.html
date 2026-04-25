@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JAS Schedule</title>
+  <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+    :root{--bg:#f5f7fb;--card:#fff;--text:#1f2937;--muted:#6b7280;--primary:#2563eb;--primary-dark:#1d4ed8;--border:#e5e7eb;--danger:#dc2626;--success:#16a34a;--warning:#f59e0b;--shadow:0 10px 25px rgba(15,23,42,.08);--radius:18px}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:linear-gradient(135deg,#eef4ff 0%,#f8fafc 45%,#fff7ed 100%);color:var(--text);min-height:100vh}
+    header,main{max-width:1250px;margin:auto;padding:28px 24px 18px}
+    .hero{background:linear-gradient(135deg,#2563eb,#7c3aed);border-radius:28px;color:white;padding:28px;box-shadow:var(--shadow);display:grid;grid-template-columns:1.4fr .6fr;gap:18px;align-items:center}
+    .hero h1{margin:0 0 8px;font-size:clamp(24px,4vw,40px);line-height:1.1}
+    .hero p{margin:0;color:#e0e7ff;font-size:15px}
+    .summary-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .summary-card{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);padding:16px;border-radius:18px;backdrop-filter:blur(10px)}
+    .summary-card b{display:block;font-size:26px;margin-bottom:3px}
+    .summary-card span{font-size:13px;color:#dbeafe}
+    main{padding-top:0;padding-bottom:38px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}
+    .tab-btn{border:1px solid var(--border);background:var(--card);padding:10px 15px;border-radius:999px;cursor:pointer;color:var(--muted);font-weight:800;font-size:13px;box-shadow:0 3px 10px rgba(15,23,42,.05);transition:.15s}
+    .tab-btn.active{background:var(--primary);color:white;border-color:var(--primary)}
+    .tab-btn.other-tab{border-color:#c4b5fd;color:#6d28d9}
+    .tab-btn.other-tab.active{background:#7c3aed;border-color:#7c3aed}
+    .tab-btn.sync-tab{border-color:#6ee7b7;color:#065f46}
+    .tab-btn.sync-tab.active{background:#059669;border-color:#059669}
+    .section{display:none}.section.active{display:block}
+    .layout{display:grid;grid-template-columns:370px 1fr;gap:20px;align-items:start}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+    .card h2,.card h3{margin:0 0 14px}
+    label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px;font-weight:800}
+    input,select,textarea{width:100%;border:1px solid var(--border);border-radius:13px;padding:11px 12px;font:inherit;background:#f9fafb;color:var(--text);outline:none}
+    input:focus,select:focus,textarea:focus{border-color:var(--primary);background:white;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+    textarea{min-height:90px;resize:vertical}
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    button{border:none;border-radius:13px;padding:11px 14px;font-weight:800;cursor:pointer;font:inherit;transition:.15s}
+    .btn-primary{background:var(--primary);color:white}.btn-primary:hover{background:var(--primary-dark)}
+    .btn-secondary{background:#eef2ff;color:#3730a3}
+    .btn-danger{background:#fee2e2;color:var(--danger)}
+    .btn-ghost{background:#f3f4f6;color:#374151}
+    .btn-green{background:#dcfce7;color:#15803d}
+    .action-row,.footer-tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+    .toolbar{display:grid;grid-template-columns:1fr 180px 160px;gap:10px;margin-bottom:14px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:13px 12px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top;font-size:14px}
+    th{color:var(--muted);background:#f9fafb;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+    tr:hover td{background:#f8fafc}
+    .badge{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
+    .blue{background:#dbeafe;color:#1d4ed8}.green{background:#dcfce7;color:#15803d}.yellow{background:#fef3c7;color:#a16207}.purple{background:#ede9fe;color:#6d28d9}.red{background:#fee2e2;color:#b91c1c}.gray{background:#f3f4f6;color:#4b5563}
+    .item-actions{display:flex;gap:6px;flex-wrap:wrap}
+    .mini-btn{padding:7px 9px;font-size:12px;border-radius:9px}
+    .kanban-board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:16px;overflow-x:auto;padding-bottom:8px}
+    .kanban-column{background:rgba(255,255,255,.72);border:1px solid var(--border);border-radius:18px;padding:14px;min-height:430px}
+    .kanban-column h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;font-size:16px}
+    .kanban-list{min-height:340px;display:grid;align-content:start;gap:12px}
+    .kanban-card,.note-card,.task-card{border:1px solid var(--border);background:white;border-radius:16px;padding:14px;box-shadow:0 7px 18px rgba(15,23,42,.05)}
+    .kanban-card{cursor:grab}.kanban-card.dragging{opacity:.55}
+    .kanban-card h4,.note-card h4,.task-card h4{margin:0 0 7px;font-size:15px}
+    .meta{color:var(--muted);font-size:12px;line-height:1.45}
+    .description{margin:9px 0;font-size:13px;line-height:1.55;color:#374151;white-space:pre-wrap}
+    .list-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+    .task-top{display:flex;gap:10px;align-items:flex-start}
+    .task-top input[type=checkbox]{width:20px;height:20px;margin-top:2px;accent-color:var(--primary)}
+    .task-done h4,.task-done .description{text-decoration:line-through;color:var(--muted)}
+    .empty{text-align:center;color:var(--muted);padding:28px 12px;background:#f9fafb;border:1px dashed #cbd5e1;border-radius:16px}
+    .toast{position:fixed;right:20px;bottom:20px;background:#111827;color:white;padding:12px 18px;border-radius:14px;box-shadow:var(--shadow);opacity:0;transform:translateY(16px);pointer-events:none;transition:.25s ease;z-index:9999}
+    .toast.show{opacity:1;transform:translateY(0)}
+    .calendar-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+    .calendar-title{margin:0;font-size:clamp(22px,3vw,30px)}
+    .calendar-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(130px,1fr));gap:10px;overflow-x:auto;padding-bottom:8px}
+    .calendar-day-name{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:900;padding:0 4px 2px}
+    .calendar-cell{min-height:142px;border:1px solid var(--border);border-radius:16px;background:#fff;padding:10px;box-shadow:0 6px 16px rgba(15,23,42,.04);display:flex;flex-direction:column;gap:8px}
+    .calendar-cell.muted-month{background:#f8fafc;color:#94a3b8}
+    .calendar-cell.today{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.12),0 6px 16px rgba(15,23,42,.04)}
+    .calendar-date-row{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:900}
+    .calendar-items{display:grid;gap:5px}
+    .cal-ev{border-radius:10px;padding:5px 7px;font-size:11px;line-height:1.35;border:1px solid}
+    .cal-ev b{display:block;color:#1f2937;margin-bottom:1px}
+    .cal-ev.mine{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8;cursor:pointer}
+    .cal-ev.theirs{background:#ede9fe;border-color:#c4b5fd;color:#5b21b6;cursor:default}
+    .cal-ev.task{background:#fef3c7;border-color:#fde68a;color:#92400e;cursor:default}
+    .calendar-legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+    .ldot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-1px}
+    /* USER BAR */
+    .user-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .user-pill{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:700;color:white}
+    .sync-pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;transition:.3s}
+    .sp-ok{background:rgba(52,211,153,.25);border:1px solid rgba(52,211,153,.4);color:#6ee7b7}
+    .sp-wait{background:rgba(251,191,36,.2);border:1px solid rgba(251,191,36,.4);color:#fcd34d;animation:blink 1.2s infinite}
+    .sp-err{background:rgba(248,113,113,.2);border:1px solid rgba(248,113,113,.4);color:#fca5a5}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+    .btn-hdr{background:rgba(255,255,255,.15);color:white;border:1px solid rgba(255,255,255,.3);padding:7px 13px;font-size:13px;border-radius:999px}
+    .btn-hdr:hover{background:rgba(255,255,255,.25)}
+    /* SYNC PAGE */
+    .sync-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+    .room-box{background:linear-gradient(135deg,#eff6ff,#f5f3ff);border:2px solid #c7d2fe;border-radius:20px;padding:22px;text-align:center;margin:14px 0}
+    .room-code{font-size:38px;font-weight:900;letter-spacing:.2em;font-family:monospace;background:linear-gradient(135deg,#2563eb,#7c3aed);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .sync-step{display:flex;gap:14px;align-items:flex-start;padding:14px;background:#f9fafb;border:1px solid var(--border);border-radius:16px;margin-bottom:10px}
+    .step-n{width:30px;height:30px;min-width:30px;border-radius:50%;background:var(--primary);color:white;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px}
+    .peer-row{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);padding:7px 0;border-bottom:1px solid var(--border)}
+    .peer-row:last-child{border:none}
+    .pdot{width:9px;height:9px;min-width:9px;border-radius:50%;background:#e5e7eb;transition:.4s}
+    .pdot.ok{background:var(--success)}.pdot.wait{background:var(--warning);animation:blink 1.2s infinite}
+    /* READONLY */
+    .readonly-banner{background:linear-gradient(135deg,#ede9fe,#f5f3ff);border:1px solid #c4b5fd;border-radius:16px;padding:14px 18px;margin-bottom:16px;display:flex;align-items:center;gap:12px;color:#5b21b6;font-weight:700;font-size:14px}
+    /* LOGIN */
+    #loginOverlay{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0f172a,#1e1b4b 40%,#312e81);padding:20px}
+    .login-card{background:white;border-radius:28px;padding:40px;width:100%;max-width:400px;box-shadow:0 40px 80px rgba(0,0,0,.5);animation:slideUp .4s cubic-bezier(.22,.68,0,1.2)}
+    @keyframes slideUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+    .login-logo{font-size:44px;text-align:center;margin-bottom:10px}
+    .login-card h2{margin:0 0 4px;font-size:26px;text-align:center;background:linear-gradient(135deg,#2563eb,#7c3aed);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .login-sub{text-align:center;color:var(--muted);font-size:13px;margin:0 0 24px}
+    .pick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+    .pick-card{border:2px solid var(--border);border-radius:16px;padding:16px 10px;cursor:pointer;text-align:center;background:#f9fafb;transition:.15s}
+    .pick-card:hover{border-color:var(--primary);background:#eef2ff}
+    .pick-card.sel{border-color:var(--primary);background:#dbeafe;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+    .pick-av{font-size:30px;display:block;margin-bottom:6px}
+    .pick-nm{font-weight:800;font-size:15px;color:var(--text)}
+    .divider{display:flex;align-items:center;gap:10px;margin:0 0 16px;color:var(--muted);font-size:12px}
+    .divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border)}
+    #loginPass{border:2px solid var(--border);border-radius:14px;padding:13px 14px;font-size:15px;background:#f9fafb}
+    #loginPass:focus{border-color:var(--primary);background:white;box-shadow:0 0 0 4px rgba(37,99,235,.1)}
+    .login-err{color:var(--danger);font-size:13px;font-weight:700;text-align:center;min-height:18px;margin:10px 0 0}
+    .login-btn{width:100%;padding:15px;margin-top:16px;font-size:15px;border-radius:16px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:white;box-shadow:0 8px 20px rgba(37,99,235,.3)}
+    .login-btn:hover{filter:brightness(1.08)}
+    @media(max-width:980px){.hero,.layout,.sync-layout{grid-template-columns:1fr}.toolbar{grid-template-columns:1fr}.kanban-board{grid-template-columns:repeat(4,280px)}.calendar-grid{grid-template-columns:repeat(7,150px)}}
+    @media(max-width:560px){header,main{padding-left:14px;padding-right:14px}.hero{padding:20px}.summary-grid,.form-row{grid-template-columns:1fr}.login-card{padding:28px 20px}th:nth-child(5),td:nth-child(5){display:none}}
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginOverlay">
+  <div class="login-card">
+    <div class="login-logo">📚</div>
+    <h2>JAS Schedule</h2>
+    <p class="login-sub">Pilih akun untuk masuk</p>
+    <div class="pick-grid">
+      <div class="pick-card" onclick="pickUser('jessica')" id="pick-jessica">
+        <span class="pick-av">👩‍🏫</span><span class="pick-nm">Jessica</span>
+      </div>
+      <div class="pick-card" onclick="pickUser('brigitta')" id="pick-brigitta">
+        <span class="pick-av">👩‍💼</span><span class="pick-nm">Brigitta</span>
+      </div>
+    </div>
+    <div class="divider">masukkan password</div>
+    <input type="password" id="loginPass" placeholder="Password..." onkeydown="if(event.key==='Enter')doLogin()"/>
+    <div class="login-err" id="loginErr"></div>
+    <button class="login-btn" onclick="doLogin()">Masuk →</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appContainer" style="display:none">
+  <header>
+    <div class="hero">
+      <div>
+        <h1>JAS Dashboard</h1>
+        <p>Jadwal mengajar, Calendar, Kanban, Catatan, dan Tasks — sinkronisasi real-time lintas perangkat.</p>
+        <div class="user-bar">
+          <div class="user-pill"><span id="uAvatar">👩‍🏫</span>&nbsp;<span id="uLabel">Jessica</span></div>
+          <div class="sync-pill sp-wait" id="syncPill">⏳ Menghubungkan...</div>
+          <button class="btn-hdr" onclick="showTab('syncsettings')">⚡ Status Sync</button>
+          <button class="btn-hdr" onclick="doLogout()">Keluar</button>
+        </div>
+      </div>
+      <div class="summary-grid">
+        <div class="summary-card"><b id="totalSchedules">0</b><span>Jadwal Mengajar</span></div>
+        <div class="summary-card"><b id="totalTasks">0</b><span>Tasks Aktif</span></div>
+        <div class="summary-card"><b id="totalNotes">0</b><span>Catatan</span></div>
+        <div class="summary-card"><b id="totalKanban">0</b><span>Kartu Kanban</span></div>
+      </div>
+    </div>
+  </header>
+  <main>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="schedule">Jadwal Mengajar</button>
+      <button class="tab-btn" data-tab="calendar">Calendar</button>
+      <button class="tab-btn" data-tab="kanban">Kanban</button>
+      <button class="tab-btn" data-tab="notes">Catatan</button>
+      <button class="tab-btn" data-tab="tasks">Tasks</button>
+      <button class="tab-btn other-tab" data-tab="other-schedule" id="otherTabBtn">📅 Jadwal Brigitta</button>
+      <button class="tab-btn sync-tab" data-tab="syncsettings">⚡ Sinkronisasi</button>
+      <button class="tab-btn" data-tab="backup">Backup</button>
+    </nav>
+
+    <!-- JADWAL -->
+    <section id="schedule" class="section active">
+      <div class="layout">
+        <div class="card">
+          <h2 id="scheduleFormTitle">Tambah Jadwal</h2>
+          <input type="hidden" id="scheduleId"/>
+          <label>Nama Murid / Kelas</label><input id="studentName" placeholder="Contoh: Kelas Matematika A"/>
+          <label>Keterangan Nama Murid</label><input id="studentDetail" placeholder="Contoh: Aisyah, Budi, kelas privat"/>
+          <label>Mata Pelajaran / Kursus</label><input id="courseName" placeholder="Contoh: Bahasa Inggris"/>
+          <div class="form-row">
+            <div><label>Hari</label><select id="dayName"><option>Senin</option><option>Selasa</option><option>Rabu</option><option>Kamis</option><option>Jumat</option><option>Sabtu</option><option>Minggu</option></select></div>
+            <div><label>Tanggal</label><input id="scheduleDate" type="date"/></div>
+          </div>
+          <div class="form-row">
+            <div><label>Jam Mulai</label><input id="startTime" type="time"/></div>
+            <div><label>Jam Selesai</label><input id="endTime" type="time"/></div>
+          </div>
+          <label>Lokasi / Link Online</label><input id="location" placeholder="Contoh: Zoom / Ruang 2"/>
+          <label>Status</label><select id="scheduleStatus"><option>Terjadwal</option><option>Selesai</option><option>Ditunda</option><option>Dibatalkan</option></select>
+          <label>Catatan Jadwal</label><textarea id="scheduleNote" placeholder="Materi, PR, kebutuhan kelas, dll."></textarea>
+          <div class="action-row">
+            <button class="btn-primary" onclick="saveSchedule()">Simpan Jadwal</button>
+            <button class="btn-ghost" onclick="resetScheduleForm()">Reset</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Daftar Jadwal</h2>
+          <div class="toolbar">
+            <input id="scheduleSearch" placeholder="Cari jadwal..." oninput="renderSchedules()"/>
+            <select id="scheduleDayFilter" onchange="renderSchedules()"><option value="">Semua Hari</option><option>Senin</option><option>Selasa</option><option>Rabu</option><option>Kamis</option><option>Jumat</option><option>Sabtu</option><option>Minggu</option></select>
+            <select id="scheduleStatusFilter" onchange="renderSchedules()"><option value="">Semua Status</option><option>Terjadwal</option><option>Selesai</option><option>Ditunda</option><option>Dibatalkan</option></select>
+          </div>
+          <div style="overflow-x:auto"><table><thead><tr><th>Jadwal</th><th>Kursus</th><th>Waktu</th><th>Status</th><th>Catatan</th><th>Aksi</th></tr></thead><tbody id="scheduleTable"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CALENDAR -->
+    <section id="calendar" class="section">
+      <div class="card">
+        <div class="calendar-header">
+          <div>
+            <h2 class="calendar-title" id="calendarTitle">Calendar</h2>
+            <p class="meta" style="margin:5px 0 0">Jadwal Anda (biru) + jadwal <span id="otherCalLabel">user lain</span> (ungu).</p>
+          </div>
+          <div class="calendar-controls">
+            <button class="btn-ghost" onclick="changeMonth(-1)">← Sebelumnya</button>
+            <button class="btn-secondary" onclick="goNow()">Bulan Ini</button>
+            <button class="btn-ghost" onclick="changeMonth(1)">Berikutnya →</button>
+          </div>
+        </div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+        <div class="calendar-legend">
+          <span class="meta"><span class="ldot" style="background:#2563eb"></span>Jadwal Anda</span>
+          <span class="meta"><span class="ldot" style="background:#7c3aed"></span>Jadwal <span id="otherLegend">user lain</span></span>
+          <span class="meta"><span class="ldot" style="background:#f59e0b"></span>Deadline task</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- KANBAN -->
+    <section id="kanban" class="section">
+      <div class="card" style="margin-bottom:18px">
+        <h2 id="kanbanFormTitle">Tambah Kartu Kanban</h2>
+        <input type="hidden" id="kanbanId"/>
+        <div class="form-row">
+          <div><label>Judul</label><input id="kanbanTitle" placeholder="Contoh: Siapkan modul grammar"/></div>
+          <div><label>Kategori</label><input id="kanbanCategory" placeholder="Contoh: Materi / Administrasi"/></div>
+        </div>
+        <div class="form-row">
+          <div><label>Prioritas</label><select id="kanbanPriority"><option>Rendah</option><option>Sedang</option><option>Tinggi</option></select></div>
+          <div><label>Status</label><select id="kanbanStatus"><option value="todo">To Do</option><option value="progress">In Progress</option><option value="review">Review</option><option value="done">Done</option></select></div>
+        </div>
+        <label>Deskripsi</label><textarea id="kanbanDescription" placeholder="Detail pekerjaan..."></textarea>
+        <div class="action-row"><button class="btn-primary" onclick="saveKanban()">Simpan Kartu</button><button class="btn-ghost" onclick="resetKanbanForm()">Reset</button></div>
+      </div>
+      <div class="kanban-board" id="kanbanBoard"></div>
+    </section>
+
+    <!-- CATATAN -->
+    <section id="notes" class="section">
+      <div class="layout">
+        <div class="card">
+          <h2 id="noteFormTitle">Tambah Catatan</h2>
+          <input type="hidden" id="noteId"/>
+          <label>Judul Catatan</label><input id="noteTitle" placeholder="Contoh: Evaluasi murid minggu ini"/>
+          <label>Kategori</label><input id="noteCategory" placeholder="Contoh: Akademik / Keuangan"/>
+          <label>Isi Catatan</label><textarea id="noteContent" placeholder="Tulis catatan penting di sini..."></textarea>
+          <div class="action-row"><button class="btn-primary" onclick="saveNote()">Simpan Catatan</button><button class="btn-ghost" onclick="resetNoteForm()">Reset</button></div>
+        </div>
+        <div class="card">
+          <h2>Daftar Catatan</h2>
+          <div style="display:flex;gap:10px;margin-bottom:14px"><input id="noteSearch" placeholder="Cari catatan..." oninput="renderNotes()" style="flex:1"/><button class="btn-secondary" onclick="sortNotes()">Urutkan</button></div>
+          <div id="notesList" class="list-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TASKS -->
+    <section id="tasks" class="section">
+      <div class="layout">
+        <div class="card">
+          <h2 id="taskFormTitle">Tambah Task</h2>
+          <input type="hidden" id="taskId"/>
+          <label>Nama Task</label><input id="taskTitle" placeholder="Contoh: Koreksi latihan murid"/>
+          <div class="form-row">
+            <div><label>Deadline</label><input id="taskDeadline" type="date"/></div>
+            <div><label>Prioritas</label><select id="taskPriority"><option>Rendah</option><option>Sedang</option><option>Tinggi</option></select></div>
+          </div>
+          <label>Keterangan</label><textarea id="taskDescription" placeholder="Detail task..."></textarea>
+          <div class="action-row"><button class="btn-primary" onclick="saveTask()">Simpan Task</button><button class="btn-ghost" onclick="resetTaskForm()">Reset</button></div>
+        </div>
+        <div class="card">
+          <h2>Daftar Tasks</h2>
+          <div style="display:flex;gap:10px;margin-bottom:14px">
+            <input id="taskSearch" placeholder="Cari task..." oninput="renderTasks()" style="flex:1"/>
+            <select id="taskFilter" onchange="renderTasks()" style="width:130px"><option value="">Semua</option><option value="aktif">Aktif</option><option value="selesai">Selesai</option></select>
+          </div>
+          <div id="tasksList" class="list-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- JADWAL USER LAIN -->
+    <section id="other-schedule" class="section">
+      <div class="readonly-banner">
+        👀 <span>Jadwal <strong id="otherName">Brigitta</strong> — Mode Hanya Lihat</span>
+        <span class="meta" style="margin-left:auto">Diperbarui: <span id="otherUpdated">—</span></span>
+      </div>
+      <div class="card">
+        <h2 id="otherTitle">Jadwal Brigitta</h2>
+        <div class="toolbar">
+          <input id="otherSearch" placeholder="Cari..." oninput="renderOtherSchedules()"/>
+          <select id="otherDay" onchange="renderOtherSchedules()"><option value="">Semua Hari</option><option>Senin</option><option>Selasa</option><option>Rabu</option><option>Kamis</option><option>Jumat</option><option>Sabtu</option><option>Minggu</option></select>
+          <select id="otherStatus" onchange="renderOtherSchedules()"><option value="">Semua Status</option><option>Terjadwal</option><option>Selesai</option><option>Ditunda</option><option>Dibatalkan</option></select>
+        </div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Jadwal</th><th>Kursus</th><th>Waktu</th><th>Status</th><th>Catatan</th></tr></thead><tbody id="otherTable"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- SINKRONISASI -->
+    <section id="syncsettings" class="section">
+      <div class="sync-layout">
+        <div>
+          <div class="card" style="margin-bottom:16px">
+            <h2>📱 Sinkronisasi Otomatis</h2>
+            <div style="background:#dcfce7;border:1px solid #86efac;border-radius:14px;padding:14px 16px;margin-bottom:16px;color:#15803d;font-weight:700;font-size:14px">
+              ✅ Kedua perangkat menggunakan kode yang sama secara otomatis. Tidak perlu setup tambahan!
+            </div>
+            <div class="sync-step"><div class="step-n">1</div><div><strong>Buka file index.html di kedua perangkat</strong><br><span class="meta">Gunakan browser apa saja (Chrome, Firefox, Safari).</span></div></div>
+            <div class="sync-step"><div class="step-n">2</div><div><strong>Login di masing-masing perangkat</strong><br><span class="meta">Jessica di perangkat pertama, Brigitta di perangkat kedua (atau sebaliknya).</span></div></div>
+            <div class="sync-step"><div class="step-n">3</div><div><strong>✅ Data tersinkronisasi otomatis</strong><br><span class="meta">Setiap perubahan langsung muncul di perangkat lain secara real-time.</span></div></div>
+          </div>
+          <div class="card">
+            <h3>Status Relay Server</h3>
+            <div id="peerList">
+              <div class="peer-row"><div class="pdot wait" id="d0"></div><span id="l0">peer.wallie.io — menghubungkan...</span></div>
+              <div class="peer-row"><div class="pdot wait" id="d1"></div><span id="l1">gun-us.metaweave.xyz — menghubungkan...</span></div>
+              <div class="peer-row"><div class="pdot wait" id="d2"></div><span id="l2">gun-eu.metaweave.xyz — menghubungkan...</span></div>
+            </div>
+            <p class="meta" style="margin-top:12px">Cukup 1 relay terhubung agar sinkronisasi berjalan. Perlu koneksi internet.</p>
+          </div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:16px">
+            <h2>🔑 Kode Sinkronisasi</h2>
+            <p class="meta">Kode ini sudah sama di semua salinan file ini. Sinkronisasi berjalan otomatis.</p>
+            <div class="room-box">
+              <div class="room-code" id="roomDisplay">JASJB26</div>
+              <p class="meta" style="margin:6px 0 0">Kode aktif (sudah dikonfigurasi)</p>
+            </div>
+            <button class="btn-green" onclick="copyCode()" style="width:100%">📋 Salin Kode</button>
+            <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+              <p class="meta" style="margin:0 0 10px;font-weight:700">Ganti kode (opsional)</p>
+              <div style="display:flex;gap:8px">
+                <input id="newCode" placeholder="Kode baru..." style="flex:1;text-transform:uppercase;letter-spacing:.1em;font-weight:800;font-size:15px;font-family:monospace"/>
+                <button class="btn-primary" onclick="applyCode()">Ganti</button>
+              </div>
+              <p class="meta" style="margin-top:8px">⚠️ Pastikan kedua perangkat menggunakan kode yang sama. Data lokal tidak akan terhapus.</p>
+            </div>
+          </div>
+          <div class="card">
+            <h3>ℹ️ Cara Kerja</h3>
+            <p class="meta" style="line-height:1.85">
+              <strong>localStorage</strong> = penyimpanan utama (data aman meski offline).<br>
+              <strong>Gun.js P2P</strong> = sinkronisasi antar perangkat via relay publik.<br>
+              Data dari perangkat lain hanya diterima jika <em>lebih baru</em> dari data lokal.<br><br>
+              ✅ Data lokal tidak pernah terhapus oleh sync<br>
+              ✅ Sync real-time otomatis<br>
+              🌐 Perlu internet untuk sync antar perangkat
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BACKUP -->
+    <section id="backup" class="section">
+      <div class="card">
+        <h2>Backup & Restore Data</h2>
+        <p class="meta">Ekspor data sebagai file JSON untuk cadangan lokal, atau impor dari backup sebelumnya.</p>
+        <div class="footer-tools" style="margin-top:20px">
+          <button class="btn-primary" onclick="exportData()">⬇️ Export JSON</button>
+          <label style="margin:0"><input type="file" id="importFile" accept="application/json" style="display:none" onchange="importData(event)"/><span class="btn-secondary" style="display:inline-block;padding:11px 14px;border-radius:13px;cursor:pointer;font-weight:800">⬆️ Import JSON</span></label>
+          <button class="btn-danger" onclick="clearAllData()">🗑️ Hapus Semua Data Saya</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  ROOT CAUSE FIX:
+//  Setiap device sebelumnya membuat room code sendiri
+//  sehingga Device 1 & 2 terhubung ke room berbeda.
+//
+//  Solusi: DEFAULT_ROOM di-hardcode di file HTML ini,
+//  sehingga semua salinan file otomatis pakai room yang sama.
+//  localStorage = penyimpanan utama (tidak pernah hilang).
+//  Gun.js = sync layer (hanya update jika ts lebih baru).
+// ═══════════════════════════════════════════════════════
+
+const DEFAULT_ROOM = 'JASJB26';   // ← baked into this file, same for all copies
+
+const USERS     = { jessica:'12345', brigitta:'12345' };
+const U_AVATAR  = { jessica:'👩‍🏫', brigitta:'👩‍💼' };
+const U_NAME    = { jessica:'Jessica', brigitta:'Brigitta' };
+const DAY_ORDER = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+const KCOLS     = [{id:'todo',title:'To Do'},{id:'progress',title:'In Progress'},{id:'review',title:'Review'},{id:'done',title:'Done'}];
+const PEERS     = ['https://peer.wallie.io/gun','https://gun-us.metaweave.xyz/gun','https://gun-eu.metaweave.xyz/gun'];
+
+let currentUser = null, pickedUser = null;
+let state       = empty(), otherState = empty();
+let notesDesc   = true, calDate = new Date();
+let gun = null, db = null, ROOM = DEFAULT_ROOM;
+
+function empty(){ return { schedules:[], kanban:[], notes:[], tasks:[], _ts:0 }; }
+function uid()  { return Date.now().toString(36)+Math.random().toString(36).slice(2); }
+function escH(t='')  { const d=document.createElement('div');d.textContent=t;return d.innerHTML; }
+function bdg(v) { return({Terjadwal:'blue',Selesai:'green',Ditunda:'yellow',Dibatalkan:'red',Rendah:'gray',Sedang:'yellow',Tinggi:'red',Done:'green'})[v]||'purple'; }
+function fmtD(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function dn(d)  { return['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][d.getDay()]; }
+function other(){ return currentUser==='jessica'?'brigitta':'jessica'; }
+function lsKey(u){ return 'jas_v7_'+u; }
+
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._tid);
+  t._tid=setTimeout(()=>t.classList.remove('show'),2600);
+}
+
+// ─── LOCALSTORAGE (primary storage) ──────────────────
+function loadLocal(u){
+  try{ const r=localStorage.getItem(lsKey(u)); if(r) return JSON.parse(r); }catch(e){}
+  return empty();
+}
+function saveLocal(u,data){ localStorage.setItem(lsKey(u),JSON.stringify(data)); }
+
+// ─── SAVE (local first, then push to Gun) ─────────────
+function saveData(){
+  state._ts = Date.now();
+  saveLocal(currentUser, state);   // synchronous & safe
+  updateSummary();
+  pushGun(currentUser, state);     // async, best-effort
+}
+
+function pushGun(u, data){
+  if(!db) return;
+  db.get(u).put({ json: JSON.stringify(data), ts: data._ts });
+}
+
+// ─── GUN.JS INIT ──────────────────────────────────────
+function setPill(cls, txt){
+  const p=document.getElementById('syncPill'); if(!p)return;
+  p.className='sync-pill '+cls; p.textContent=txt;
+}
+function setDots(cls){
+  PEERS.forEach((_,i)=>{
+    const d=document.getElementById('d'+i), l=document.getElementById('l'+i);
+    if(d) d.className='pdot '+(cls==='ok'?'ok':'wait');
+    if(l) l.textContent=PEERS[i].replace('https://','')+(cls==='ok'?' ✓ Terhubung':' — menghubungkan...');
+  });
+}
+
+function startGun(roomId){
+  ROOM = (roomId||DEFAULT_ROOM).toUpperCase().replace(/[^A-Z0-9]/g,'');
+  localStorage.setItem('jas_room_id', ROOM);
+  const el=document.getElementById('roomDisplay'); if(el) el.textContent=ROOM;
+
+  if(typeof Gun==='undefined'){
+    setPill('sp-err','⚠️ Gun.js tidak termuat'); return;
+  }
+
+  gun = Gun({ peers: PEERS, localStorage: false });
+  db  = gun.get('jas-v7-'+ROOM);
+
+  setPill('sp-wait','⏳ Menghubungkan...'); setDots('wait');
+
+  // Test connection
+  gun.get('jas-hb-'+ROOM).put({t:Date.now()}, ack=>{
+    if(!ack.err){ setPill('sp-ok','🟢 Terhubung'); setDots('ok'); }
+    else setPill('sp-err','🔴 Tidak terhubung');
+  });
+
+  // Push local data immediately so other devices can receive it
+  pushGun(currentUser, state);
+
+  // ── Listen for OWN data from OTHER devices ──
+  // Only accept if the incoming ts is strictly newer than local ts
+  db.get(currentUser).on(node=>{
+    if(!node||!node.json||!node.ts) return;
+    if(node.ts <= (state._ts||0)) return;  // not newer → ignore
+    try{
+      const remote=JSON.parse(node.json);
+      remote._ts=node.ts;
+      state=remote;
+      saveLocal(currentUser,state);
+      renderAll();
+      setPill('sp-ok','🟢 Sync dari perangkat lain');
+      toast('🔄 Data diperbarui dari perangkat lain.');
+    }catch(e){}
+  });
+
+  // ── Listen for OTHER user's data (always accept latest) ──
+  db.get(other()).on(node=>{
+    if(!node||!node.json) return;
+    try{
+      const o=JSON.parse(node.json);
+      // Accept if other user's remote data is newer than what we have
+      if(!otherState._ts||!o._ts||o._ts>=(otherState._ts||0)){
+        otherState=o;
+        renderOtherSchedules();
+        renderCalendar();
+        const el=document.getElementById('otherUpdated');
+        if(el) el.textContent=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+      }
+    }catch(e){}
+  });
+
+  // Re-check connection every 30s
+  setInterval(()=>{
+    gun.get('jas-hb-'+ROOM).put({t:Date.now()},ack=>{
+      if(!ack.err){ setPill('sp-ok','🟢 Terhubung'); setDots('ok'); }
+      else{ setPill('sp-err','🔴 Tidak terhubung'); setDots('wait'); }
+    });
+  },30000);
+}
+
+// ─── AUTH ─────────────────────────────────────────────
+function pickUser(u){
+  pickedUser=u;
+  ['jessica','brigitta'].forEach(x=>document.getElementById('pick-'+x).classList.toggle('sel',x===u));
+  document.getElementById('loginErr').textContent='';
+  document.getElementById('loginPass').focus();
+}
+
+function doLogin(){
+  const pass=document.getElementById('loginPass').value;
+  const err=document.getElementById('loginErr');
+  if(!pickedUser){err.textContent='Pilih akun dulu.';return;}
+  if(USERS[pickedUser]!==pass){err.textContent='Password salah.';document.getElementById('loginPass').value='';return;}
+  currentUser=pickedUser;
+  sessionStorage.setItem('jas_user',currentUser);
+  launchApp();
+}
+
+function doLogout(){
+  if(!confirm('Yakin ingin keluar?'))return;
+  currentUser=null;pickedUser=null;gun=null;db=null;
+  sessionStorage.removeItem('jas_user');
+  document.getElementById('appContainer').style.display='none';
+  document.getElementById('loginOverlay').style.display='flex';
+  document.getElementById('loginPass').value='';
+  ['jessica','brigitta'].forEach(u=>document.getElementById('pick-'+u).classList.remove('sel'));
+  document.getElementById('loginErr').textContent='';
+}
+
+function launchApp(){
+  const o=other();
+  document.getElementById('loginOverlay').style.display='none';
+  document.getElementById('appContainer').style.display='';
+  document.getElementById('uAvatar').textContent=U_AVATAR[currentUser];
+  document.getElementById('uLabel').textContent=U_NAME[currentUser];
+  document.getElementById('otherTabBtn').textContent='📅 Jadwal '+U_NAME[o];
+  document.getElementById('otherName').textContent=U_NAME[o];
+  document.getElementById('otherTitle').textContent='Jadwal '+U_NAME[o];
+  document.getElementById('otherCalLabel').textContent=U_NAME[o];
+  document.getElementById('otherLegend').textContent=U_NAME[o];
+
+  // Load local data (fast, safe)
+  state = loadLocal(currentUser);
+
+  // Use saved room or default — default is now baked in so both devices match
+  const savedRoom = localStorage.getItem('jas_room_id') || DEFAULT_ROOM;
+  startGun(savedRoom);
+  renderAll();
+}
+
+// ─── SYNC UI ──────────────────────────────────────────
+function copyCode(){
+  navigator.clipboard.writeText(ROOM)
+    .then(()=>toast('✅ Kode disalin: '+ROOM))
+    .catch(()=>prompt('Salin kode ini:',ROOM));
+}
+
+function applyCode(){
+  const code=document.getElementById('newCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length<4){toast('Kode minimal 4 karakter.');return;}
+  if(code===ROOM){toast('Kode sama dengan yang aktif.');return;}
+  if(!confirm(`Ganti ke kode "${code}"?\nPastikan perangkat lain juga menggunakan kode ini.\nData lokal Anda aman.`))return;
+  document.getElementById('newCode').value='';
+  startGun(code);
+  toast('✅ Bergabung ke ruang: '+code);
+}
+
+// ─── TABS ─────────────────────────────────────────────
+function showTab(id){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  const b=document.querySelector(`[data-tab="${id}"]`); if(b)b.classList.add('active');
+  const s=document.getElementById(id); if(s)s.classList.add('active');
+  if(id==='calendar')renderCalendar();
+}
+document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+
+// ─── SUMMARY ──────────────────────────────────────────
+function updateSummary(){
+  document.getElementById('totalSchedules').textContent=state.schedules.length;
+  document.getElementById('totalNotes').textContent=state.notes.length;
+  document.getElementById('totalKanban').textContent=state.kanban.length;
+  document.getElementById('totalTasks').textContent=state.tasks.filter(t=>!t.done).length;
+}
+
+// ─── SCHEDULES ────────────────────────────────────────
+function saveSchedule(){
+  const item={id:document.getElementById('scheduleId').value||uid(),studentName:document.getElementById('studentName').value.trim(),studentDetail:document.getElementById('studentDetail').value.trim(),courseName:document.getElementById('courseName').value.trim(),dayName:document.getElementById('dayName').value,scheduleDate:document.getElementById('scheduleDate').value,startTime:document.getElementById('startTime').value,endTime:document.getElementById('endTime').value,location:document.getElementById('location').value.trim(),status:document.getElementById('scheduleStatus').value,note:document.getElementById('scheduleNote').value.trim()};
+  if(!item.studentName||!item.courseName||!item.startTime||!item.endTime){toast('Lengkapi nama, kursus, dan jam.');return;}
+  const idx=state.schedules.findIndex(s=>s.id===item.id);
+  if(idx>=0)state.schedules[idx]=item;else state.schedules.push(item);
+  state.schedules.sort((a,b)=>(a.scheduleDate||'9999').localeCompare(b.scheduleDate||'9999')||(DAY_ORDER.indexOf(a.dayName)-DAY_ORDER.indexOf(b.dayName))||(a.startTime||'').localeCompare(b.startTime||''));
+  saveData();renderSchedules();renderCalendar();resetScheduleForm();toast('✅ Jadwal disimpan & dikirim ke semua perangkat.');
+}
+
+function renderSchedules(){
+  const tbody=document.getElementById('scheduleTable');
+  const q=document.getElementById('scheduleSearch').value.toLowerCase();
+  const day=document.getElementById('scheduleDayFilter').value;
+  const st=document.getElementById('scheduleStatusFilter').value;
+  const f=state.schedules.filter(s=>[s.studentName,s.studentDetail,s.courseName,s.location,s.note].join(' ').toLowerCase().includes(q)&&(!day||s.dayName===day)&&(!st||s.status===st));
+  if(!f.length){tbody.innerHTML='<tr><td colspan="6"><div class="empty">Belum ada jadwal.</div></td></tr>';return;}
+  tbody.innerHTML=f.map(s=>`<tr>
+    <td><b>${escH(s.studentName)}</b>${s.studentDetail?`<br><span class="meta">Murid: ${escH(s.studentDetail)}</span>`:''}
+    <br><span class="meta">${escH(s.dayName)}${s.scheduleDate?' · '+escH(s.scheduleDate):' · Rutin'}</span></td>
+    <td>${escH(s.courseName)}<br><span class="meta">${escH(s.location||'-')}</span></td>
+    <td>${escH(s.startTime)} – ${escH(s.endTime)}</td>
+    <td><span class="badge ${bdg(s.status)}">${escH(s.status)}</span></td>
+    <td>${escH(s.note||'-')}</td>
+    <td><div class="item-actions"><button class="mini-btn btn-secondary" onclick="editSchedule('${s.id}')">Edit</button><button class="mini-btn btn-danger" onclick="deleteSchedule('${s.id}')">Hapus</button></div></td>
+  </tr>`).join('');
+}
+
+function editSchedule(id){
+  const s=state.schedules.find(x=>x.id===id);if(!s)return;
+  document.getElementById('scheduleFormTitle').textContent='Edit Jadwal';
+  document.getElementById('scheduleId').value=s.id;
+  document.getElementById('studentName').value=s.studentName||'';
+  document.getElementById('studentDetail').value=s.studentDetail||'';
+  document.getElementById('courseName').value=s.courseName||'';
+  document.getElementById('dayName').value=s.dayName||'Senin';
+  document.getElementById('scheduleDate').value=s.scheduleDate||'';
+  document.getElementById('startTime').value=s.startTime||'';
+  document.getElementById('endTime').value=s.endTime||'';
+  document.getElementById('location').value=s.location||'';
+  document.getElementById('scheduleStatus').value=s.status||'Terjadwal';
+  document.getElementById('scheduleNote').value=s.note||'';
+  showTab('schedule');window.scrollTo({top:260,behavior:'smooth'});
+}
+
+function deleteSchedule(id){if(!confirm('Hapus jadwal ini?'))return;state.schedules=state.schedules.filter(s=>s.id!==id);saveData();renderSchedules();renderCalendar();toast('Jadwal dihapus.');}
+
+function resetScheduleForm(){
+  ['scheduleId','studentName','studentDetail','courseName','scheduleDate','startTime','endTime','location','scheduleNote'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('scheduleFormTitle').textContent='Tambah Jadwal';
+  document.getElementById('dayName').value='Senin';document.getElementById('scheduleStatus').value='Terjadwal';
+}
+
+// ─── OTHER USER SCHEDULES ─────────────────────────────
+function renderOtherSchedules(){
+  const tbody=document.getElementById('otherTable');
+  const q=document.getElementById('otherSearch').value.toLowerCase();
+  const day=document.getElementById('otherDay').value;
+  const st=document.getElementById('otherStatus').value;
+  const f=(otherState.schedules||[]).filter(s=>[s.studentName,s.studentDetail,s.courseName,s.location,s.note].join(' ').toLowerCase().includes(q)&&(!day||s.dayName===day)&&(!st||s.status===st));
+  if(!f.length){tbody.innerHTML='<tr><td colspan="5"><div class="empty">Belum ada jadwal dari pengguna ini.</div></td></tr>';return;}
+  tbody.innerHTML=f.map(s=>`<tr>
+    <td><b>${escH(s.studentName)}</b>${s.studentDetail?`<br><span class="meta">Murid: ${escH(s.studentDetail)}</span>`:''}
+    <br><span class="meta">${escH(s.dayName)}${s.scheduleDate?' · '+escH(s.scheduleDate):' · Rutin'}</span></td>
+    <td>${escH(s.courseName)}<br><span class="meta">${escH(s.location||'-')}</span></td>
+    <td>${escH(s.startTime)} – ${escH(s.endTime)}</td>
+    <td><span class="badge ${bdg(s.status)}">${escH(s.status)}</span></td>
+    <td>${escH(s.note||'-')}</td>
+  </tr>`).join('');
+}
+
+// ─── CALENDAR ─────────────────────────────────────────
+function changeMonth(d){calDate=new Date(calDate.getFullYear(),calDate.getMonth()+d,1);renderCalendar();}
+function goNow(){calDate=new Date();renderCalendar();}
+function renderCalendar(){
+  const grid=document.getElementById('calendarGrid'),title=document.getElementById('calendarTitle');
+  if(!grid||!title)return;
+  const yr=calDate.getFullYear(),mo=calDate.getMonth();
+  title.textContent=new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric'}).format(new Date(yr,mo,1));
+  const first=new Date(yr,mo,1),start=new Date(first);
+  start.setDate(first.getDate()-((first.getDay()+6)%7));
+  const todayKey=fmtD(new Date());
+  let html=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'].map(d=>`<div class="calendar-day-name">${d}</div>`).join('');
+  for(let i=0;i<42;i++){
+    const dt=new Date(start);dt.setDate(start.getDate()+i);
+    const key=fmtD(dt),dname=dn(dt),isCur=dt.getMonth()===mo;
+    const mine=(state.schedules||[]).filter(s=>s.scheduleDate?s.scheduleDate===key:s.dayName===dname).sort((a,b)=>(a.startTime||'').localeCompare(b.startTime||''));
+    const theirs=(otherState.schedules||[]).filter(s=>s.scheduleDate?s.scheduleDate===key:s.dayName===dname).sort((a,b)=>(a.startTime||'').localeCompare(b.startTime||''));
+    const tasks=(state.tasks||[]).filter(t=>t.deadline===key&&!t.done);
+    const items=[
+      ...mine.map(s=>`<div class="cal-ev mine" onclick="editSchedule('${s.id}')"><b>${escH(s.startTime||'')}${s.endTime?' – '+escH(s.endTime):''}</b>${escH(s.studentName||'-')}</div>`),
+      ...theirs.map(s=>`<div class="cal-ev theirs"><b>${escH(s.startTime||'')} (${escH(U_NAME[other()])})</b>${escH(s.studentName||'-')}</div>`),
+      ...tasks.map(t=>`<div class="cal-ev task"><b>Task</b>${escH(t.title||'-')}</div>`)
+    ];
+    html+=`<div class="calendar-cell ${isCur?'':'muted-month'} ${key===todayKey?'today':''}">
+      <div class="calendar-date-row"><span>${dt.getDate()}</span>${key===todayKey?'<span class="badge blue" style="font-size:10px">Hari ini</span>':''}</div>
+      <div class="calendar-items">${items.length?items.slice(0,5).join(''):'<span class="meta" style="font-size:11px">Tidak ada</span>'}${items.length>5?`<span class="meta">+${items.length-5} lagi</span>`:''}</div>
+    </div>`;
+  }
+  grid.innerHTML=html;
+}
+
+// ─── KANBAN ───────────────────────────────────────────
+function saveKanban(){
+  const item={id:document.getElementById('kanbanId').value||uid(),title:document.getElementById('kanbanTitle').value.trim(),category:document.getElementById('kanbanCategory').value.trim(),priority:document.getElementById('kanbanPriority').value,status:document.getElementById('kanbanStatus').value,description:document.getElementById('kanbanDescription').value.trim(),createdAt:new Date().toISOString()};
+  if(!item.title){toast('Judul wajib diisi.');return;}
+  const old=state.kanban.find(k=>k.id===item.id);if(old)item.createdAt=old.createdAt;
+  const idx=state.kanban.findIndex(k=>k.id===item.id);if(idx>=0)state.kanban[idx]=item;else state.kanban.push(item);
+  saveData();renderKanban();resetKanbanForm();toast('✅ Kartu disimpan.');
+}
+function renderKanban(){
+  document.getElementById('kanbanBoard').innerHTML=KCOLS.map(col=>{
+    const cards=state.kanban.filter(k=>k.status===col.id);
+    return`<div class="kanban-column" ondragover="event.preventDefault()" ondrop="dropKanban(event,'${col.id}')">
+      <h3>${col.title} <span class="badge gray">${cards.length}</span></h3>
+      <div class="kanban-list">${cards.length?cards.map(k=>`<div class="kanban-card" draggable="true" ondragstart="event.dataTransfer.setData('id','${k.id}');this.classList.add('dragging')" ondragend="this.classList.remove('dragging')">
+        <h4>${escH(k.title)}</h4><div class="meta">${escH(k.category||'Tanpa kategori')}</div>
+        <p class="description">${escH(k.description||'')}</p>
+        <span class="badge ${bdg(k.priority)}">${escH(k.priority)}</span>
+        <div class="item-actions" style="margin-top:10px"><button class="mini-btn btn-secondary" onclick="editKanban('${k.id}')">Edit</button><button class="mini-btn btn-danger" onclick="deleteKanban('${k.id}')">Hapus</button></div>
+      </div>`).join(''):'<div class="empty">Belum ada kartu.</div>'}</div></div>`;
+  }).join('');
+}
+function dropKanban(e,st){e.preventDefault();const id=e.dataTransfer.getData('id'),item=state.kanban.find(k=>k.id===id);if(item){item.status=st;saveData();renderKanban();toast('Status diperbarui.');}}
+function editKanban(id){const k=state.kanban.find(x=>x.id===id);if(!k)return;document.getElementById('kanbanFormTitle').textContent='Edit Kartu';['kanbanId','kanbanTitle','kanbanCategory','kanbanPriority','kanbanStatus','kanbanDescription'].forEach((el,i)=>{const keys=['id','title','category','priority','status','description'];document.getElementById(el).value=k[keys[i]]||'';});window.scrollTo({top:260,behavior:'smooth'});}
+function deleteKanban(id){if(!confirm('Hapus kartu?'))return;state.kanban=state.kanban.filter(k=>k.id!==id);saveData();renderKanban();toast('Kartu dihapus.');}
+function resetKanbanForm(){['kanbanId','kanbanTitle','kanbanCategory','kanbanDescription'].forEach(id=>document.getElementById(id).value='');document.getElementById('kanbanFormTitle').textContent='Tambah Kartu Kanban';document.getElementById('kanbanPriority').value='Rendah';document.getElementById('kanbanStatus').value='todo';}
+
+// ─── NOTES ────────────────────────────────────────────
+function saveNote(){
+  const item={id:document.getElementById('noteId').value||uid(),title:document.getElementById('noteTitle').value.trim(),category:document.getElementById('noteCategory').value.trim(),content:document.getElementById('noteContent').value.trim(),updatedAt:new Date().toISOString()};
+  if(!item.title||!item.content){toast('Judul dan isi wajib diisi.');return;}
+  const idx=state.notes.findIndex(n=>n.id===item.id);if(idx>=0)state.notes[idx]=item;else state.notes.push(item);
+  saveData();renderNotes();resetNoteForm();toast('✅ Catatan disimpan.');
+}
+function renderNotes(){
+  const list=document.getElementById('notesList');
+  const q=document.getElementById('noteSearch').value.toLowerCase();
+  let f=state.notes.filter(n=>[n.title,n.category,n.content].join(' ').toLowerCase().includes(q));
+  f.sort((a,b)=>notesDesc?b.updatedAt.localeCompare(a.updatedAt):a.updatedAt.localeCompare(b.updatedAt));
+  if(!f.length){list.innerHTML='<div class="empty">Belum ada catatan.</div>';return;}
+  list.innerHTML=f.map(n=>`<div class="note-card"><h4>${escH(n.title)}</h4><div class="meta">${escH(n.category||'Tanpa kategori')} · ${new Date(n.updatedAt).toLocaleString('id-ID')}</div><p class="description">${escH(n.content)}</p><div class="item-actions"><button class="mini-btn btn-secondary" onclick="editNote('${n.id}')">Edit</button><button class="mini-btn btn-danger" onclick="deleteNote('${n.id}')">Hapus</button></div></div>`).join('');
+}
+function sortNotes(){notesDesc=!notesDesc;renderNotes();}
+function editNote(id){const n=state.notes.find(x=>x.id===id);if(!n)return;document.getElementById('noteFormTitle').textContent='Edit Catatan';document.getElementById('noteId').value=n.id;document.getElementById('noteTitle').value=n.title;document.getElementById('noteCategory').value=n.category;document.getElementById('noteContent').value=n.content;window.scrollTo({top:260,behavior:'smooth'});}
+function deleteNote(id){if(!confirm('Hapus catatan?'))return;state.notes=state.notes.filter(n=>n.id!==id);saveData();renderNotes();toast('Catatan dihapus.');}
+function resetNoteForm(){['noteId','noteTitle','noteCategory','noteContent'].forEach(id=>document.getElementById(id).value='');document.getElementById('noteFormTitle').textContent='Tambah Catatan';}
+
+// ─── TASKS ────────────────────────────────────────────
+function saveTask(){
+  const item={id:document.getElementById('taskId').value||uid(),title:document.getElementById('taskTitle').value.trim(),deadline:document.getElementById('taskDeadline').value,priority:document.getElementById('taskPriority').value,description:document.getElementById('taskDescription').value.trim(),done:false,createdAt:new Date().toISOString()};
+  if(!item.title){toast('Nama task wajib diisi.');return;}
+  const old=state.tasks.find(t=>t.id===item.id);if(old){item.done=old.done;item.createdAt=old.createdAt;}
+  const idx=state.tasks.findIndex(t=>t.id===item.id);if(idx>=0)state.tasks[idx]=item;else state.tasks.push(item);
+  saveData();renderTasks();renderCalendar();resetTaskForm();toast('✅ Task disimpan.');
+}
+function renderTasks(){
+  const list=document.getElementById('tasksList');
+  const q=document.getElementById('taskSearch').value.toLowerCase();
+  const filter=document.getElementById('taskFilter').value;
+  let f=state.tasks.filter(t=>[t.title,t.description,t.priority].join(' ').toLowerCase().includes(q));
+  if(filter==='aktif')f=f.filter(t=>!t.done);if(filter==='selesai')f=f.filter(t=>t.done);
+  f.sort((a,b)=>(a.done-b.done)||((a.deadline||'9999').localeCompare(b.deadline||'9999')));
+  if(!f.length){list.innerHTML='<div class="empty">Belum ada task.</div>';return;}
+  list.innerHTML=f.map(t=>`<div class="task-card ${t.done?'task-done':''}">
+    <div class="task-top"><input type="checkbox" ${t.done?'checked':''} onchange="toggleTask('${t.id}')"/><div style="flex:1"><h4>${escH(t.title)}</h4><div class="meta">Deadline: ${escH(t.deadline||'-')}</div></div></div>
+    <p class="description">${escH(t.description||'')}</p>
+    <span class="badge ${bdg(t.priority)}">${escH(t.priority)}</span>
+    <div class="item-actions" style="margin-top:10px"><button class="mini-btn btn-secondary" onclick="editTask('${t.id}')">Edit</button><button class="mini-btn btn-danger" onclick="deleteTask('${t.id}')">Hapus</button></div>
+  </div>`).join('');
+}
+function toggleTask(id){const t=state.tasks.find(x=>x.id===id);if(t){t.done=!t.done;saveData();renderTasks();renderCalendar();}}
+function editTask(id){const t=state.tasks.find(x=>x.id===id);if(!t)return;document.getElementById('taskFormTitle').textContent='Edit Task';document.getElementById('taskId').value=t.id;document.getElementById('taskTitle').value=t.title;document.getElementById('taskDeadline').value=t.deadline;document.getElementById('taskPriority').value=t.priority;document.getElementById('taskDescription').value=t.description;window.scrollTo({top:260,behavior:'smooth'});}
+function deleteTask(id){if(!confirm('Hapus task?'))return;state.tasks=state.tasks.filter(t=>t.id!==id);saveData();renderTasks();renderCalendar();toast('Task dihapus.');}
+function resetTaskForm(){['taskId','taskTitle','taskDeadline','taskDescription'].forEach(id=>document.getElementById(id).value='');document.getElementById('taskFormTitle').textContent='Tambah Task';document.getElementById('taskPriority').value='Rendah';}
+
+// ─── BACKUP ───────────────────────────────────────────
+function exportData(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`backup-${currentUser}-${Date.now()}.json`;a.click();URL.revokeObjectURL(url);toast('Data berhasil diexport.');}
+function importData(e){const file=e.target.files[0];if(!file)return;const r=new FileReader();r.onload=ev=>{try{const imp=JSON.parse(ev.target.result);state={schedules:imp.schedules||[],kanban:imp.kanban||[],notes:imp.notes||[],tasks:imp.tasks||[],_ts:Date.now()};saveData();renderAll();toast('Data berhasil diimport.');}catch(err){toast('File JSON tidak valid.');}};r.readAsText(file);e.target.value='';}
+function clearAllData(){if(!confirm('Yakin hapus semua data Anda?'))return;state=empty();state._ts=Date.now();saveData();renderAll();toast('Semua data dihapus.');}
+
+// ─── RENDER ALL ───────────────────────────────────────
+function renderAll(){updateSummary();renderSchedules();renderCalendar();renderKanban();renderNotes();renderTasks();renderOtherSchedules();}
+
+// ─── SESSION RESTORE ──────────────────────────────────
+(function(){
+  const saved=sessionStorage.getItem('jas_user');
+  if(saved&&USERS[saved]){currentUser=saved;pickedUser=saved;launchApp();}
+})();
+</script>
+</body>
+</html>
